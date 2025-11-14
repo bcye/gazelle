@@ -1,0 +1,142 @@
+import { withoutUndefined } from './util.js'
+
+export interface StorageZone {
+  Idexport: number
+  Name: string
+  StorageHostname: string
+  PullZones: PullZone[]
+}
+
+export interface PullZone {
+  Id: string
+  Name: string
+  StorageZoneId: string
+  EnableSmartCache: boolean
+  EdgeRules: EdgeRule[]
+  CacheControlMaxAgeOverride: number
+  CacheControlPublicMaxAgeOverride: number
+}
+
+export interface EdgeRule {
+  Guid: string
+  ActionType: EdgeRuleActionType
+  ActionParameter1: string
+  Triggers: EdgeRuleTrigger[]
+  TriggerMatchingType: EdgeRuleTriggerMatchingType
+  Description: string
+  Enabled: boolean
+  OrderIndex: number
+}
+
+export interface EdgeRuleTrigger {
+  Type: EdgeRuleTriggerType
+  PatternMatchingType: EdgeRulePatternMatchingType
+  PatternMatches: string[]
+  Parameter1: string
+}
+
+export enum EdgeRulePatternMatchingType {
+  Any = 0
+}
+
+export enum EdgeRuleTriggerType {
+  RequestURL = 0,
+  ResponseHeader = 2
+}
+
+export enum EdgeRuleTriggerMatchingType {
+  Any = 0
+}
+
+export enum EdgeRuleActionType {
+  OverrideBrowserCacheHeader = 25,
+  OverrideBrowserCacheTime = 16
+}
+
+export type ListPullZoneParams = {
+  limit?: number
+  search?: string
+  page?: number
+  includeCertificate?: boolean
+}
+
+export class Bunny {
+  private apiKey: string
+  private baseUrl = 'https://api.bunny.net/'
+
+  constructor(apiKey: string) {
+    this.apiKey = apiKey
+  }
+
+  private async get<T>(
+    path: string,
+    params: Record<string, string | undefined>
+  ): Promise<[T, null] | [null, Error]> {
+    let url = new URL(path, this.baseUrl)
+    url.search = new URLSearchParams(withoutUndefined(params)).toString()
+
+    try {
+      const response = await fetch(url, {
+        headers: {
+          AccessKey: this.apiKey
+        }
+      })
+
+      if (response.status >= 400 && response.status < 500) {
+        return [
+          null,
+          new BunnyError(BunnyErrorType.BadRequest, await response.text())
+        ]
+      } else if (!response.ok) {
+        return [
+          null,
+          new BunnyError(BunnyErrorType.ServerError, await response.text())
+        ]
+      }
+
+      return [(await response.json()) as T, null]
+    } catch (err) {
+      return [null, new BunnyError(BunnyErrorType.RequestFailed, err)]
+    }
+  }
+
+  async listPullZones(params: ListPullZoneParams = {}) {
+    return this.get<PullZone[]>('/pull-zones', {
+      perPage: params.limit?.toString(),
+      search: params.search,
+      page: params.page?.toString(),
+      includeCertificate: params.includeCertificate ? 'true' : 'false'
+    })
+  }
+
+  async getPullZone(name: string) {
+    const [pullZone, err] = await this.listPullZones({ limit: 1, search: name })
+    if (err) return [null, err]
+    if (pullZone.length === 0)
+      return [null, new BunnyError(BunnyErrorType.NotFound)]
+    return [pullZone[0], null]
+  }
+}
+
+export class BunnyError extends Error {
+  public readonly type: BunnyErrorType
+
+  constructor(type: BunnyErrorType, cause?: unknown) {
+    const errorMessages: Record<BunnyErrorType, string> = {
+      [BunnyErrorType.RequestFailed]: 'API request failed',
+      [BunnyErrorType.BadRequest]: 'Bad request',
+      [BunnyErrorType.ServerError]: 'Server error',
+      [BunnyErrorType.NotFound]: 'Not found'
+    }
+
+    super(errorMessages[type], { cause })
+    this.type = type
+  }
+}
+
+export enum BunnyErrorType {
+  RequestFailed,
+  BadRequest,
+  ServerError,
+  NotFound
+}
