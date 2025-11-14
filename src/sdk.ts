@@ -53,11 +53,23 @@ export enum EdgeRuleActionType {
   OverrideBrowserCacheTime = 16
 }
 
+export enum StorageZoneTier {
+  Standard = 0,
+  Edge = 1
+}
+
 export type ListPullZoneParams = {
   limit?: number
   search?: string
   page?: number
   includeCertificate?: boolean
+}
+
+export type AddStorageZoneParams = {
+  Name: string
+  Region: string
+  ReplicationRegions?: string[]
+  ZoneTier?: StorageZoneTier
 }
 
 export type Result<T> = Promise<[T, null] | [null, BunnyError]>
@@ -102,6 +114,37 @@ export class Bunny {
     }
   }
 
+  private async post<T>(path: string, body: unknown): Result<T> {
+    let url = new URL(path, this.baseUrl)
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          AccessKey: this.apiKey,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(body)
+      })
+
+      if (response.status >= 400 && response.status < 500) {
+        return [
+          null,
+          new BunnyError(BunnyErrorType.BadRequest, await response.text())
+        ]
+      } else if (!response.ok) {
+        return [
+          null,
+          new BunnyError(BunnyErrorType.ServerError, await response.text())
+        ]
+      }
+
+      return [(await response.json()) as T, null]
+    } catch (err) {
+      return [null, new BunnyError(BunnyErrorType.RequestFailed, err)]
+    }
+  }
+
   async listPullZones(params: ListPullZoneParams = {}) {
     return this.get<PullZone[]>('/pull-zones', {
       perPage: params.limit?.toString(),
@@ -117,6 +160,10 @@ export class Bunny {
     if (pullZone.length === 0)
       return [null, new BunnyError(BunnyErrorType.NotFound)]
     return [pullZone[0], null]
+  }
+
+  async addStorageZone(params: AddStorageZoneParams): Result<StorageZone> {
+    return this.post<StorageZone>('/storagezone', params)
   }
 }
 
