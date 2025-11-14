@@ -60,6 +60,8 @@ export type ListPullZoneParams = {
   includeCertificate?: boolean
 }
 
+export type Result<T> = Promise<[T, null] | [null, BunnyError]>
+
 export class Bunny {
   private apiKey: string
   private baseUrl = 'https://api.bunny.net/'
@@ -71,7 +73,7 @@ export class Bunny {
   private async get<T>(
     path: string,
     params: Record<string, string | undefined>
-  ): Promise<[T, null] | [null, Error]> {
+  ): Result<T> {
     let url = new URL(path, this.baseUrl)
     url.search = new URLSearchParams(withoutUndefined(params)).toString()
 
@@ -109,7 +111,7 @@ export class Bunny {
     })
   }
 
-  async getPullZone(name: string) {
+  async getPullZone(name: string): Result<PullZone> {
     const [pullZone, err] = await this.listPullZones({ limit: 1, search: name })
     if (err) return [null, err]
     if (pullZone.length === 0)
