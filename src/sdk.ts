@@ -1,7 +1,7 @@
 import { withoutUndefined } from './util.js'
 
 export interface StorageZone {
-  Idexport: number
+  Id: number
   Name: string
   StorageHostname: string
   PullZones: PullZone[]
@@ -58,6 +58,10 @@ export enum StorageZoneTier {
   Edge = 1
 }
 
+export enum PullZoneOriginType {
+  StorageZone = 'StorageZone'
+}
+
 export type ListPullZoneParams = {
   limit?: number
   search?: string
@@ -70,6 +74,23 @@ export type AddStorageZoneParams = {
   Region: string
   ReplicationRegions?: string[]
   ZoneTier?: StorageZoneTier
+}
+
+export type AddPullZoneParams = {
+  Name: string
+  OriginType: PullZoneOriginType.StorageZone
+  StorageZoneId: number
+  CacheControlMaxAgeOverride?: number
+  CacheControlPublicMaxAgeOverride?: number
+  EnableSmartCache?: boolean
+  EdgeRules?: AddOrUpdateEdgeRuleParams[]
+}
+
+export type AddOrUpdateEdgeRuleParams = Omit<
+  EdgeRule,
+  'Guid' | 'OrderIndex'
+> & {
+  Guid?: string
 }
 
 export type Result<T> = Promise<[T, null] | [null, BunnyError]>
@@ -164,6 +185,42 @@ export class Bunny {
 
   async addStorageZone(params: AddStorageZoneParams): Result<StorageZone> {
     return this.post<StorageZone>('/storagezone', params)
+  }
+
+  /**
+   * Add or update an edge rule for a pull zone.
+   * If Guid is provided in the params, the edge rule will be updated.
+   * If Guid is omitted, a new edge rule will be added.
+   */
+  async addOrUpdateEdgeRule(
+    pullZoneId: string,
+    rule: AddOrUpdateEdgeRuleParams
+  ): Result<EdgeRule> {
+    return this.post<EdgeRule>(
+      `/pullzone/${pullZoneId}/edgerules/addOrUpdate`,
+      rule
+    )
+  }
+
+  async addPullZone(params: AddPullZoneParams): Result<PullZone> {
+    const { EdgeRules, ...requestBody } = params
+
+    const [pullZone, err] = await this.post<PullZone>('/pullzone', {
+      ...requestBody,
+      PreloadingScreenShowOnFirstVisit: false,
+      PreloadingScreenEnabled: false
+    })
+
+    if (err) return [null, err]
+
+    if (EdgeRules && EdgeRules.length > 0) {
+      for (const rule of EdgeRules) {
+        const [_, ruleErr] = await this.addOrUpdateEdgeRule(pullZone.Id, rule)
+        if (ruleErr) return [null, ruleErr]
+      }
+    }
+
+    return [pullZone, null]
   }
 }
 
