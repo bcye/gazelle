@@ -1,23 +1,26 @@
-name: The name of your action here
-description: Provide a description here
-author: Your name or organization here
+name: Bunny Static Site Deploy
+description: Deploy a static site to Bunny.net, with preview environment support.
+author: bcye
 
 # Add your action's branding here. This will appear on the GitHub Marketplace.
 branding:
-  icon: heart
-  color: red
+  icon: upload-cloud
+  color: orange
 
 # Define your inputs here.
 inputs:
-  milliseconds:
-    description: Your input description here
+  api_key:
+    description: "Your Bunny.net API key (see: https://dash.bunny.net/account/api-key)"
     required: true
-    default: '1000'
-
-# Define your outputs here.
-outputs:
-  time:
-    description: Your output description here
+  build_dir:
+    description: "The output directory containing your static site as it should be deployed. For frameworks this is usually dist, if you want to deploy the entire repository (i.e. don't have a build step) use ."
+    required: true
+  preview_name:
+    description: "The name of your preview environment (i.e. your PR number), if this is inside such a workflow."
+    required: false
+  preview_destroy:
+    description: "Wether this should destroy the preview environment instead of building and deploying the site. (i.e. enable on pull_request close)"
+    required: false
 
 runs:
   using: node24
