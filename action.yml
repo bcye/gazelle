@@ -1,5 +1,6 @@
 name: Bunny Static Site Deploy
-description: Deploy a static site to Bunny.net, with preview environment support.
+description:
+  Deploy a static site to Bunny.net, with preview environment support.
 author: bcye
 
 # Add your action's branding here. This will appear on the GitHub Marketplace.
@@ -10,16 +11,24 @@ branding:
 # Define your inputs here.
 inputs:
   api_key:
-    description: "Your Bunny.net API key (see: https://dash.bunny.net/account/api-key)"
+    description:
+      'Your Bunny.net API key (see: https://dash.bunny.net/account/api-key)'
     required: true
   build_dir:
-    description: "The output directory containing your static site as it should be deployed. For frameworks this is usually dist, if you want to deploy the entire repository (i.e. don't have a build step) use ."
+    description:
+      "The output directory containing your static site as it should be
+      deployed. For frameworks this is usually dist, if you want to deploy the
+      entire repository (i.e. don't have a build step) use ."
     required: true
   preview_name:
-    description: "The name of your preview environment (i.e. your PR number), if this is inside such a workflow."
+    description:
+      'The name of your preview environment (i.e. your PR number), if this is
+      inside such a workflow.'
     required: false
   preview_destroy:
-    description: "Wether this should destroy the preview environment instead of building and deploying the site. (i.e. enable on pull_request close)"
+    description:
+      'Wether this should destroy the preview environment instead of building
+      and deploying the site. (i.e. enable on pull_request close)'
     required: false
 
 runs:

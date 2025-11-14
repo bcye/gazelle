@@ -1,8 +1,8 @@
-import { getBooleanInput, getInput, info } from '@actions/core'
-import { Bunny } from './sdk.js'
+import { getBooleanInput, getInput } from '@actions/core'
 import * as github from '@actions/github'
 import { destroyBuild } from './destroy-build.js'
 import { releaseBuild } from './release-build.js'
+import { Bunny } from './sdk.js'
 
 /**
  * The main function for the action.

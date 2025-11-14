@@ -1,17 +1,25 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with
+code in this repository.
 
 ## Project Overview
 
-This is a GitHub Action called "Bunny Static Site Deploy" (code name: Gazelle) that deploys static sites to Bunny.net CDN with support for preview environments. It is built using TypeScript and transpiled to JavaScript for distribution.
+This is a GitHub Action called "Bunny Static Site Deploy" (code name: Gazelle)
+that deploys static sites to Bunny.net CDN with support for preview
+environments. It is built using TypeScript and transpiled to JavaScript for
+distribution.
 
 ## Architecture
 
 ### Core Components
 
-- **src/main.ts**: Entry point that orchestrates the deployment workflow. Reads action inputs, determines if this is a preview or production deployment, and delegates to either `releaseBuild()` or `destroyBuild()`
-- **src/sdk.ts**: Bunny.net API client wrapper that handles HTTP requests and provides typed interfaces for Bunny API resources (Pull Zones, Storage Zones, Edge Rules)
+- **src/main.ts**: Entry point that orchestrates the deployment workflow. Reads
+  action inputs, determines if this is a preview or production deployment, and
+  delegates to either `releaseBuild()` or `destroyBuild()`
+- **src/sdk.ts**: Bunny.net API client wrapper that handles HTTP requests and
+  provides typed interfaces for Bunny API resources (Pull Zones, Storage Zones,
+  Edge Rules)
 - **src/release-build.ts**: Handles building and deploying a site to Bunny.net
 - **src/destroy-build.ts**: Handles tearing down preview environments
 - **src/index.ts**: Action entrypoint that calls `run()` from main.ts
@@ -20,28 +28,34 @@ This is a GitHub Action called "Bunny Static Site Deploy" (code name: Gazelle) t
 ### Build System
 
 The action uses a dual-source architecture:
+
 - **TypeScript sources** in `src/` are the canonical source of truth
 - **Generated JavaScript** in `dist/` is what GitHub Actions actually executes
-- Rollup bundles all TypeScript code and dependencies into a single `dist/index.js` file
-- A CI workflow (`check-dist.yml`) validates that `dist/` is up-to-date with `src/`
+- Rollup bundles all TypeScript code and dependencies into a single
+  `dist/index.js` file
+- A CI workflow (`check-dist.yml`) validates that `dist/` is up-to-date with
+  `src/`
 
 ### Naming Convention
 
-Zone naming follows the pattern: `gazelle-{repo-name}` for production or `gazelle-{repo-name}-{preview-name}` for preview environments (e.g., PR number).
+Zone naming follows the pattern: `gazelle-{repo-name}` for production or
+`gazelle-{repo-name}-{preview-name}` for preview environments (e.g., PR number).
 
 ## SDK Architecture (src/sdk.ts)
 
-The SDK is the core component for interacting with the Bunny.net API. Understanding its structure is critical for extending functionality.
+The SDK is the core component for interacting with the Bunny.net API.
+Understanding its structure is critical for extending functionality.
 
 ### Type System
 
 #### API Response Types
 
-All Bunny.net API resource types use **PascalCase** property names to match the Bunny API response format:
+All Bunny.net API resource types use **PascalCase** property names to match the
+Bunny API response format:
 
 ```typescript
 export interface PullZone {
-  Id: string                              // PascalCase matches Bunny API
+  Id: string // PascalCase matches Bunny API
   Name: string
   StorageZoneId: string
   EnableSmartCache: boolean
@@ -51,15 +65,17 @@ export interface PullZone {
 }
 ```
 
-**Important**: When adding new API resource types, always use PascalCase for properties to match Bunny's API responses exactly.
+**Important**: When adding new API resource types, always use PascalCase for
+properties to match Bunny's API responses exactly.
 
 #### Parameter Types
 
-Function parameter types use **camelCase** for a more idiomatic TypeScript experience:
+Function parameter types use **camelCase** for a more idiomatic TypeScript
+experience:
 
 ```typescript
 export type ListPullZoneParams = {
-  limit?: number              // camelCase for TypeScript parameters
+  limit?: number // camelCase for TypeScript parameters
   search?: string
   page?: number
   includeCertificate?: boolean
@@ -82,7 +98,8 @@ export enum EdgeRuleTriggerType {
 }
 ```
 
-When adding new enums, verify the numeric values against Bunny's API documentation.
+When adding new enums, verify the numeric values against Bunny's API
+documentation.
 
 ### Result Type Pattern
 
@@ -92,7 +109,8 @@ The SDK uses a **Result type** for error handling inspired by Rust/Go patterns:
 export type Result<T> = Promise<[T, null] | [null, BunnyError]>
 ```
 
-This provides compile-time safety and explicit error handling without exceptions.
+This provides compile-time safety and explicit error handling without
+exceptions.
 
 #### Using Result Types
 
@@ -105,12 +123,13 @@ if (err) {
   if (err.type === BunnyErrorType.NotFound) {
     // Specific error handling
   }
-  throw err  // or handle appropriately
+  throw err // or handle appropriately
 }
 // pullZone is guaranteed to be PullZone here (not null)
 ```
 
-**Never** skip the error check - the TypeScript compiler won't enforce it, but it's critical for correctness.
+**Never** skip the error check - the TypeScript compiler won't enforce it, but
+it's critical for correctness.
 
 ### Error Handling
 
@@ -123,20 +142,22 @@ export class BunnyError extends Error {
 }
 ```
 
-Errors have a `type` field for programmatic handling and a `cause` field containing the underlying error (HTTP response text or exception).
+Errors have a `type` field for programmatic handling and a `cause` field
+containing the underlying error (HTTP response text or exception).
 
 #### BunnyErrorType Enum
 
 ```typescript
 export enum BunnyErrorType {
-  RequestFailed,    // Network/fetch errors
-  BadRequest,       // 4xx status codes
-  ServerError,      // 5xx status codes
-  NotFound          // Resource not found (semantic, not just 404)
+  RequestFailed, // Network/fetch errors
+  BadRequest, // 4xx status codes
+  ServerError, // 5xx status codes
+  NotFound // Resource not found (semantic, not just 404)
 }
 ```
 
-**When to use NotFound**: Use `BunnyErrorType.NotFound` when a resource doesn't exist (e.g., empty array from search), not just for HTTP 404 responses.
+**When to use NotFound**: Use `BunnyErrorType.NotFound` when a resource doesn't
+exist (e.g., empty array from search), not just for HTTP 404 responses.
 
 ### HTTP Method Patterns
 
@@ -179,9 +200,11 @@ private async get<T>(
 
 1. **Generic type parameter** `<T>` for the expected response type
 2. **URL construction** using `new URL(path, this.baseUrl)`
-3. **Query parameter cleaning** via `withoutUndefined()` to remove undefined values
+3. **Query parameter cleaning** via `withoutUndefined()` to remove undefined
+   values
 4. **Authentication** via `AccessKey` header (Bunny.net standard)
-5. **Error response bodies** captured with `await response.text()` before returning error
+5. **Error response bodies** captured with `await response.text()` before
+   returning error
 6. **Try-catch** wraps the entire operation to catch network/JSON parsing errors
 
 #### When Adding New HTTP Methods
@@ -232,8 +255,10 @@ async listPullZones(params: ListPullZoneParams = {}) {
 #### Patterns for Public Methods
 
 1. **Parameter objects** with optional properties and defaults
-2. **Parameter mapping** from camelCase TypeScript to Bunny API names (e.g., `limit` → `perPage`)
-3. **Type conversion** using `.toString()` for numbers, explicit `'true'`/`'false'` for booleans
+2. **Parameter mapping** from camelCase TypeScript to Bunny API names (e.g.,
+   `limit` → `perPage`)
+3. **Type conversion** using `.toString()` for numbers, explicit
+   `'true'`/`'false'` for booleans
 4. **Return type inference** from the private HTTP method's generic parameter
 
 #### Convenience Methods
@@ -251,6 +276,7 @@ async getPullZone(name: string): Result<PullZone> {
 ```
 
 This demonstrates:
+
 - Using existing methods as building blocks
 - Propagating errors with `return [null, err]`
 - Semantic error types (NotFound for empty results)
@@ -261,6 +287,7 @@ This demonstrates:
 When adding support for new Bunny.net API endpoints:
 
 1. **Define the response interface** in PascalCase matching the API:
+
    ```typescript
    export interface StorageZone {
      Id: number
@@ -271,6 +298,7 @@ When adding support for new Bunny.net API endpoints:
    ```
 
 2. **Create parameter type** if needed (camelCase):
+
    ```typescript
    export type CreateStorageZoneParams = {
      name: string
@@ -281,6 +309,7 @@ When adding support for new Bunny.net API endpoints:
 3. **Add the HTTP method** if not already present (get, post, put, delete)
 
 4. **Implement the public method**:
+
    ```typescript
    async createStorageZone(params: CreateStorageZoneParams): Result<StorageZone> {
      return this.post<StorageZone>('/storage-zones', {
@@ -302,7 +331,8 @@ When adding support for new Bunny.net API endpoints:
 - **Indentation**: 2 spaces (enforced by Prettier)
 - **Semicolons**: Not used (enforced by Prettier)
 - **Quotes**: Single quotes (enforced by Prettier)
-- **Import extensions**: Always use `.js` extension even for `.ts` files (ESM requirement)
+- **Import extensions**: Always use `.js` extension even for `.ts` files (ESM
+  requirement)
 
 ### Utility Functions
 
@@ -322,16 +352,19 @@ export function withoutUndefined<T>(
 }
 ```
 
-This prevents `?param=undefined` in URLs. Always use this when building query parameters.
+This prevents `?param=undefined` in URLs. Always use this when building query
+parameters.
 
 ## Common Development Commands
 
 ### Setup
+
 ```bash
 npm install
 ```
 
 ### Testing
+
 ```bash
 # Run all tests with coverage
 npm test
@@ -340,9 +373,11 @@ npm test
 npm run ci-test
 ```
 
-Tests use Jest with TypeScript support. Test files live in `__tests__/` and fixtures in `__fixtures__/`.
+Tests use Jest with TypeScript support. Test files live in `__tests__/` and
+fixtures in `__fixtures__/`.
 
 ### Building/Bundling
+
 ```bash
 # Bundle TypeScript to JavaScript (REQUIRED after any src/ changes)
 npm run bundle
@@ -354,9 +389,12 @@ npm run package
 npm run package:watch
 ```
 
-**CRITICAL**: Always run `npm run bundle` after modifying files in `src/`. The `dist/` directory must be kept in sync with source changes or the action will fail in CI.
+**CRITICAL**: Always run `npm run bundle` after modifying files in `src/`. The
+`dist/` directory must be kept in sync with source changes or the action will
+fail in CI.
 
 ### Linting & Formatting
+
 ```bash
 # Format code
 npm run format:write
@@ -369,6 +407,7 @@ npm run lint
 ```
 
 ### Complete Build Pipeline
+
 ```bash
 # Run format, lint, test, coverage, and bundle in one command
 npm run all
@@ -377,14 +416,17 @@ npm run all
 This is the recommended command before committing changes.
 
 ### Local Testing
+
 ```bash
 # Test the action locally (requires .env file)
 npm run local-action
 ```
 
-Create a `.env` file based on `.env.example` to set action inputs and environment variables for local testing.
+Create a `.env` file based on `.env.example` to set action inputs and
+environment variables for local testing.
 
 ### Coverage Badge
+
 ```bash
 # Generate coverage badge for README
 npm run coverage
@@ -395,22 +437,26 @@ npm run coverage
 - **Module system**: ES Modules (NodeNext)
 - **Target**: ES2022
 - **Strict mode**: Enabled with null checks
-- **Import style**: Use `.js` extensions in imports even for `.ts` files (e.g., `import { Bunny } from './sdk.js'`)
+- **Import style**: Use `.js` extensions in imports even for `.ts` files (e.g.,
+  `import { Bunny } from './sdk.js'`)
 
 ## Logging
 
-Use `@actions/core` functions (`info`, `warning`, `error`, `setFailed`) instead of `console.log` for all logging to ensure proper GitHub Actions integration.
+Use `@actions/core` functions (`info`, `warning`, `error`, `setFailed`) instead
+of `console.log` for all logging to ensure proper GitHub Actions integration.
 
 ## Copilot Guidelines Summary
 
 Key points from `.github/copilot-instructions.md`:
 
-- **Do not review `dist/` changes** - it's auto-generated and expected to mirror `src/`
+- **Do not review `dist/` changes** - it's auto-generated and expected to mirror
+  `src/`
 - Use JSDoc comments for functions and complex logic (explain "why", not "what")
 - Maintain test coverage when refactoring
 - Follow DRY principles and keep code maintainable
 - Consider edge cases when writing tests
-- Update `package.json` version following Semantic Versioning when making changes
+- Update `package.json` version following Semantic Versioning when making
+  changes
 - Keep PRs focused and minimal
 - Ensure formatting, linting, and tests pass before committing
 - Update README.md if functionality/usage changes
@@ -418,6 +464,7 @@ Key points from `.github/copilot-instructions.md`:
 ## GitHub Actions Versioning
 
 This action is versioned using Git tags and branches:
+
 - Use `script/release` helper to create new releases
 - Semantic versioning (vX.X.X) for tags
 - Major version branches (e.g., `releases/v1`) for previous versions

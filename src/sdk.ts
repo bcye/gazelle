@@ -5,12 +5,14 @@ export interface StorageZone {
   Name: string
   StorageHostname: string
   PullZones: PullZone[]
+  Password: string
+  ReadOnlyPassword: string
 }
 
 export interface PullZone {
-  Id: string
+  Id: number
   Name: string
-  StorageZoneId: string
+  StorageZoneId: number
   EnableSmartCache: boolean
   EdgeRules: EdgeRule[]
   CacheControlMaxAgeOverride: number
@@ -187,13 +189,59 @@ export class Bunny {
     return this.post<StorageZone>('/storagezone', params)
   }
 
+  async getStorageZone(id: number): Result<StorageZone> {
+    return this.get<StorageZone>(`/storagezone/${id}`, {})
+  }
+
+  async uploadStorageZoneFile(
+    storageZoneName: string,
+    filePath: string,
+    fileData:
+      | Uint8Array
+      | ArrayBuffer
+      | Buffer
+      | Blob
+      | ReadableStream<Uint8Array>,
+    storagePassword: string
+  ): Result<true> {
+    const url = `https://storage.bunnycdn.com/${storageZoneName}/${filePath}`
+
+    try {
+      const response = await fetch(url, {
+        method: 'PUT',
+        headers: {
+          AccessKey: storagePassword,
+          'Content-Type': 'application/octet-stream',
+          accept: 'application/json'
+        },
+        body: fileData
+      })
+
+      if (response.status >= 400 && response.status < 500) {
+        return [
+          null,
+          new BunnyError(BunnyErrorType.BadRequest, await response.text())
+        ]
+      } else if (!response.ok) {
+        return [
+          null,
+          new BunnyError(BunnyErrorType.ServerError, await response.text())
+        ]
+      }
+
+      return [true, null]
+    } catch (err) {
+      return [null, new BunnyError(BunnyErrorType.RequestFailed, err)]
+    }
+  }
+
   /**
    * Add or update an edge rule for a pull zone.
    * If Guid is provided in the params, the edge rule will be updated.
    * If Guid is omitted, a new edge rule will be added.
    */
   async addOrUpdateEdgeRule(
-    pullZoneId: string,
+    pullZoneId: number,
     rule: AddOrUpdateEdgeRuleParams
   ): Result<EdgeRule> {
     return this.post<EdgeRule>(
